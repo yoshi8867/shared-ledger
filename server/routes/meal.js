@@ -70,8 +70,9 @@ router.post('/push', mealAuth, async (req, res) => {
       if (!row) {
         if (isDeleted) { done(serverId || crypto.randomUUID(), serverId ? 'updated' : 'created'); continue; }
         if (!name) { menuResults.push({ localId, serverId: serverId || null, status: 'rejected' }); continue; }
-        // 두 기기가 같은 이름을 각자 새로 등록한 경우: 따로 만들지 않고 이미 있는 것에 붙인다
-        const same = serverId ? null : (await db.query(
+        // 두 기기가 같은 이름을 각자 새로 등록한 경우: 따로 만들지 않고 이미 있는 것에 붙인다.
+        // (기기는 재전송해도 중복이 안 생기게 serverId 를 미리 지어 보낸다 → 응답의 serverId 가 보낸 것과 다를 수 있다)
+        const same = (await db.query(
           'SELECT * FROM meal_menus WHERE is_deleted = FALSE AND LOWER(name) = LOWER($1) LIMIT 1', [name]
         )).rows[0];
         if (same) { done(same.id, 'conflict_server_wins', menuOut(same)); continue; }
@@ -99,7 +100,8 @@ router.post('/push', mealAuth, async (req, res) => {
     for (const p of plans) {
       const { localId, serverId, menuLocalId, date, slot, memo, localUpdatedAt, isDeleted = false } = p;
       const isOut = !!p.isOut;
-      const menuServerId = p.menuServerId || menuIdByLocal.get(menuLocalId) || null;
+      // 이번 요청에서 메뉴의 serverId 가 정해졌으면(같은 이름에 붙어 바뀌었을 수도 있음) 그쪽이 우선
+      const menuServerId = menuIdByLocal.get(menuLocalId) || p.menuServerId || null;
       const ord = Number.isInteger(p.ord) ? p.ord : 0;
       const at = localUpdatedAt || now;
       const valid = menuServerId && DATE_RE.test(date || '') && SLOTS.includes(slot);
