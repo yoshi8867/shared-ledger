@@ -1,6 +1,7 @@
 require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const app = require('./app');
 const { pool } = require('./db/pool');
+const { ensureMealSchema } = require('./db/mealSchema');
 
 const PORT = process.env.PORT || 3000;
 
@@ -23,6 +24,13 @@ async function start() {
       await migrate();
     } catch (err) {
       console.warn('⚠️  DB connection failed:', err.message);
+    }
+    // 식단 테이블은 따로 감싼다: 여기서 실패해도 가계부 쪽은 영향 없이 뜬다
+    try {
+      await ensureMealSchema();
+      console.log('✅ meal_ tables ready');
+    } catch (err) {
+      console.warn('⚠️  meal_ tables not ready:', err.message);
     }
   } else {
     console.warn('⚠️  DATABASE_URL not set — DB features unavailable (health endpoint still works)');

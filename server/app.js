@@ -11,6 +11,7 @@ const syncRouter = require('./routes/sync');
 const sharedRouter = require('./routes/shared');
 const settingsRouter = require('./routes/settings');
 const usersRouter = require('./routes/users');
+const mealRouter = require('./routes/meal'); // meal-plan(식단) 앱. 테이블은 meal_ 접두어
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.use('/api/sync', syncRouter);
 app.use('/api/shared-ledgers', sharedRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/meal', mealRouter);
 
 // 404
 app.use((req, res) => {
