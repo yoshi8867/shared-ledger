@@ -21,7 +21,7 @@ const STATEMENTS = [
    )`,
   `CREATE TABLE IF NOT EXISTS meal_plans (
      id TEXT PRIMARY KEY,
-     menu_server_id TEXT NOT NULL,
+     menu_server_id TEXT,              -- NULL = 메모만 있는 카드
      date TEXT NOT NULL,
      slot TEXT NOT NULL,
      ord INTEGER NOT NULL DEFAULT 0,
@@ -37,6 +37,7 @@ const STATEMENTS = [
   'ALTER TABLE meal_plans DROP COLUMN IF EXISTS ledger_id',
   'ALTER TABLE meal_menus ADD COLUMN IF NOT EXISTS updated_by TEXT',
   'ALTER TABLE meal_plans ADD COLUMN IF NOT EXISTS updated_by TEXT',
+  'ALTER TABLE meal_plans ALTER COLUMN menu_server_id DROP NOT NULL',
   'CREATE INDEX IF NOT EXISTS idx_meal_menus_changed ON meal_menus (changed_at)',
   'CREATE INDEX IF NOT EXISTS idx_meal_plans_changed ON meal_plans (changed_at)',
 ];

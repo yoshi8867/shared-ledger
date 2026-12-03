@@ -104,7 +104,8 @@ router.post('/push', mealAuth, async (req, res) => {
       const menuServerId = menuIdByLocal.get(menuLocalId) || p.menuServerId || null;
       const ord = Number.isInteger(p.ord) ? p.ord : 0;
       const at = localUpdatedAt || now;
-      const valid = menuServerId && DATE_RE.test(date || '') && SLOTS.includes(slot);
+      // 메뉴가 없으면 메모만 있는 카드: 메모는 있어야 한다
+      const valid = (menuServerId || (memo && memo.trim())) && DATE_RE.test(date || '') && SLOTS.includes(slot);
       const done = (id, status, serverData) =>
         planResults.push(serverData ? { localId, serverId: id, status, serverData } : { localId, serverId: id, status });
 
