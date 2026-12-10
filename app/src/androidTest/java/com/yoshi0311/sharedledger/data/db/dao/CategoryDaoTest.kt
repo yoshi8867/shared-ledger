@@ -142,7 +142,7 @@ class CategoryDaoTest {
         val id = dao.insert(cat(syncStatus = "pending"))
         dao.markSynced(id, serverId = 42L, syncedAt = Date())
 
-        val result = dao.getByServerId(42L)
+        val result = dao.getByServerId(42L, ledgerId = 1L)
         assertNotNull(result)
         assertEquals("synced", result!!.syncStatus)
         assertEquals(42L, result.serverId)
@@ -150,7 +150,7 @@ class CategoryDaoTest {
 
     @Test
     fun getByServerId_returnsNullWhenNotFound() = runTest {
-        val result = dao.getByServerId(99999L)
+        val result = dao.getByServerId(99999L, ledgerId = 1L)
         assertNull(result)
     }
 

@@ -7,6 +7,8 @@
     <!-- 설치된 앱 전체 조회 (Android 11+, 알림 수집 대상 앱 선택용) -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 설정의 「앱 업데이트」: GitHub Releases 에서 받은 새 판을 덮어 깐다 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- SMS & Notifications -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
@@ -15,6 +17,8 @@
 
     <!-- Background Sync -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 알림 리스너 감시 작업을 재부팅 후에도 유지 (JobInfo.setPersisted) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".SharedLedgerApp"
@@ -48,6 +52,15 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- 알림 리스너 감시 (15분 주기 재연결) -->
+        <service
+            android:name=".service.autofill.ListenerRebindJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- 앱 업데이트 설치 결과 -->
+        <receiver android:name=".data.update.Updater$InstallResult" android:exported="false" />
     </application>
 
 </manifest>

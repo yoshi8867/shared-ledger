@@ -272,6 +272,11 @@ fun SettingsScreen(
             }
 
             item {
+                UpdateSection()
+                HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+            }
+
+            item {
                 // 계정 섹션
                 Text(
                     text = "계정",

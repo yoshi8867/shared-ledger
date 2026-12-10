@@ -190,7 +190,7 @@ class TransactionDaoTest {
         val id = dao.insert(tx(syncStatus = "pending"))
         dao.markSynced(id, serverId = 999L, syncedAt = Date())
 
-        val result = dao.getByServerId(999L)
+        val result = dao.getByServerId(999L, ledgerId = 1L)
         assertNotNull(result)
         assertEquals("synced", result!!.syncStatus)
         assertEquals(999L, result.serverId)
@@ -198,7 +198,7 @@ class TransactionDaoTest {
 
     @Test
     fun getByServerId_returnsNullWhenNotFound() = runTest {
-        val result = dao.getByServerId(12345L)
+        val result = dao.getByServerId(12345L, ledgerId = 1L)
         assertNull(result)
     }
 
