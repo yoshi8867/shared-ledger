@@ -38,6 +38,18 @@ const STATEMENTS = [
   'ALTER TABLE meal_menus ADD COLUMN IF NOT EXISTS updated_by TEXT',
   'ALTER TABLE meal_plans ADD COLUMN IF NOT EXISTS updated_by TEXT',
   'ALTER TABLE meal_plans ALTER COLUMN menu_server_id DROP NOT NULL',
+  // 앱 설정 화면에서 보낸 버그 리포트·요청. done_at 이 NULL 이면 아직 처리 안 한 것
+  `CREATE TABLE IF NOT EXISTS meal_feedback (
+     id TEXT PRIMARY KEY,              -- 앱이 지은 uuid (재전송해도 한 줄)
+     kind TEXT NOT NULL,               -- bug | request
+     body TEXT NOT NULL,
+     app_version TEXT,
+     device TEXT,
+     nick TEXT NOT NULL,
+     created_at BIGINT NOT NULL,
+     done_at BIGINT,
+     done_note TEXT
+   )`,
   'CREATE INDEX IF NOT EXISTS idx_meal_menus_changed ON meal_menus (changed_at)',
   'CREATE INDEX IF NOT EXISTS idx_meal_plans_changed ON meal_plans (changed_at)',
 ];

@@ -171,4 +171,69 @@ router.get('/pull', mealAuth, async (req, res) => {
   }
 });
 
+// ── 버그 리포트·요청 ─────────────────────────────────────────────
+// 앱 설정 화면에서 보내고, meal-plan 레포의 tools/feedback.py 로 읽어서 처리한 뒤 done 을 찍는다.
+const KINDS = ['bug', 'request'];
+const FEEDBACK_MAX = 2000;
+const short = v => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : null);
+const feedbackOut = f => ({
+  id: f.id,
+  kind: f.kind,
+  text: f.body,
+  appVersion: f.app_version,
+  device: f.device,
+  nick: f.nick,
+  createdAt: Number(f.created_at),
+  doneAt: f.done_at === null ? null : Number(f.done_at),
+  doneNote: f.done_note,
+});
+
+// POST /api/meal/feedback — 하나 올린다. id 는 앱이 지은 uuid 라 같은 것을 다시 보내도 한 줄만 남는다
+router.post('/feedback', mealAuth, async (req, res) => {
+  const { id, kind } = req.body;
+  const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
+  if (typeof id !== 'string' || !id || id.length > 64) return res.status(400).json({ error: 'id 가 필요합니다' });
+  if (!KINDS.includes(kind)) return res.status(400).json({ error: 'kind 는 bug 또는 request' });
+  if (!text || text.length > FEEDBACK_MAX) return res.status(400).json({ error: `내용은 1~${FEEDBACK_MAX}자` });
+  try {
+    await pool.query(
+      `INSERT INTO meal_feedback (id, kind, body, app_version, device, nick, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING`,
+      [id, kind, text, short(req.body.appVersion), short(req.body.device), req.mealNick, Date.now()]
+    );
+    res.json({ id });
+  } catch (err) {
+    console.error('[meal/feedback]', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// GET /api/meal/feedback — 아직 처리 안 한 것. ?all=1 이면 처리한 것까지. 오래된 것부터
+router.get('/feedback', mealAuth, async (req, res) => {
+  try {
+    const rows = (await pool.query(
+      `SELECT * FROM meal_feedback ${req.query.all === '1' ? '' : 'WHERE done_at IS NULL'} ORDER BY created_at`
+    )).rows;
+    res.json({ feedback: rows.map(feedbackOut) });
+  } catch (err) {
+    console.error('[meal/feedback]', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/meal/feedback/:id/done  { note } — 처리했다고 찍는다(note = 어떻게 했는지 한 줄)
+router.post('/feedback/:id/done', mealAuth, async (req, res) => {
+  try {
+    const row = (await pool.query(
+      'UPDATE meal_feedback SET done_at = $1, done_note = $2 WHERE id = $3 RETURNING *',
+      [Date.now(), typeof req.body.note === 'string' ? req.body.note.trim().slice(0, 500) || null : null, req.params.id]
+    )).rows[0];
+    if (!row) return res.status(404).json({ error: '그런 리포트가 없습니다' });
+    res.json(feedbackOut(row));
+  } catch (err) {
+    console.error('[meal/feedback/done]', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 module.exports = router;
