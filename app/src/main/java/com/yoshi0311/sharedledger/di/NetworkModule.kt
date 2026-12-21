@@ -1,5 +1,6 @@
 package com.yoshi0311.sharedledger.di
 
+import com.yoshi0311.sharedledger.BuildConfig
 import com.yoshi0311.sharedledger.network.ServerUrlProvider
 import com.yoshi0311.sharedledger.network.api.AuthApi
 import com.yoshi0311.sharedledger.network.api.SharedApi
@@ -22,6 +23,9 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
+    // 통신 내용(토큰 포함)은 디버그 빌드에서만 로그에 찍는다
+    private fun bodyLogging() = HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY }
+
     // ── Plain 클라이언트 (AuthApi 전용, 인증 없음) ─────────────────────────────
     // TokenAuthenticator → AuthApi → 이 클라이언트 → TokenAuthenticator 순환 참조 차단
     @Provides
@@ -30,12 +34,9 @@ object NetworkModule {
     fun providePlainOkHttpClient(
         dynamicUrlInterceptor: DynamicUrlInterceptor
     ): OkHttpClient {
-        val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
-        }
         return OkHttpClient.Builder()
             .addInterceptor(dynamicUrlInterceptor)
-            .addInterceptor(logging)
+            .apply { if (BuildConfig.DEBUG) addInterceptor(bodyLogging()) }
             .build()
     }
 
@@ -47,13 +48,10 @@ object NetworkModule {
         authInterceptor: AuthInterceptor,
         tokenAuthenticator: TokenAuthenticator
     ): OkHttpClient {
-        val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
-        }
         return OkHttpClient.Builder()
             .addInterceptor(dynamicUrlInterceptor)
             .addInterceptor(authInterceptor)
-            .addInterceptor(logging)
+            .apply { if (BuildConfig.DEBUG) addInterceptor(bodyLogging()) }
             .authenticator(tokenAuthenticator)
             .build()
     }

@@ -44,10 +44,10 @@ android {
             // 서명은 Gradle 이 아니라 tools/release.py 가 apksigner 로 한다(키 회전 계보는 Gradle 이 못 다룬다).
             // 여기서는 서명하지 않은 APK 만 만든다
             signingConfig = null
-            // ponytail: 줄이기(R8) 끔 — 폰에서 써 온 디버그 빌드와 똑같이 움직이게(Gson·Retrofit 모델이 잘려 동기화가 깨지는 일 막기).
-            // 켜려면 proguard-rules.pro 를 채우고 릴리스 빌드로 동기화·로그인을 먼저 확인할 것
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // 줄이기(R8) 켬 — 서버 통신 모델(network 패키지)·Room·네이버 SDK 는 proguard-rules.pro 가 지킨다.
+            // 통신 모델을 다른 패키지에 두면 규칙도 같이 고칠 것(이름이 바뀌면 동기화가 깨진다)
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

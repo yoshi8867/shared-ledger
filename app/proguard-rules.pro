@@ -56,3 +56,7 @@
 
 # ── Compose (일반적으로 별도 설정 불필요, 아래는 안전망) ──────────────────────
 -dontwarn androidx.compose.**
+
+# 네이버 로그인 SDK — 안에서 Gson·Retrofit 모델을 이름으로 읽는다
+-keep class com.navercorp.nid.** { *; }
+-dontwarn com.navercorp.nid.**
