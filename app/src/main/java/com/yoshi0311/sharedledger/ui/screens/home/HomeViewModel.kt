@@ -34,6 +34,14 @@ import retrofit2.HttpException
 import java.util.Calendar
 import javax.inject.Inject
 
+/** 오늘 날짜(month 는 1~12) */
+data class Today(val year: Int, val month: Int, val day: Int) {
+    val yearMonth get() = AppYearMonth(year, month)
+    companion object {
+        fun now(): Today = Calendar.getInstance().let { Today(it.get(Calendar.YEAR), it.get(Calendar.MONTH) + 1, it.get(Calendar.DAY_OF_MONTH)) }
+    }
+}
+
 sealed class SyncState {
     object Idle        : SyncState()
     object Loading     : SyncState()
@@ -143,13 +151,27 @@ class HomeViewModel @Inject constructor(
     fun selectTab(tab: Int) { _selectedTab.value = tab }
 
     // 캘린더 선택 날짜 — 오늘로 초기화, 월 변경 시 null 리셋
-    private val _selectedCalendarDay = MutableStateFlow<Int?>(
-        Calendar.getInstance().get(Calendar.DAY_OF_MONTH)
-    )
+    private val _selectedCalendarDay = MutableStateFlow<Int?>(Today.now().day)
     val selectedCalendarDay: StateFlow<Int?> = _selectedCalendarDay.asStateFlow()
     fun selectCalendarDay(day: Int) { _selectedCalendarDay.value = day }
 
     private val _selectedMonth = MutableStateFlow(AppYearMonth.now())
+
+    // 오늘 — 앱을 켜 둔 채 자정을 넘길 수 있어, 화면이 다시 보일 때마다 onResume 으로 맞춘다
+    private val _today = MutableStateFlow(Today.now())
+    val today: StateFlow<Today> = _today.asStateFlow()
+
+    /** 날짜가 바뀌었으면 오늘을 옮긴다. 이번 달·오늘을 보고 있던 화면은 새 오늘로 따라간다(다른 달·다른 날을 골라 둔 건 그대로) */
+    fun onResume() {
+        val old = _today.value
+        val now = Today.now()
+        if (now == old) return
+        _today.value = now
+        if (_selectedMonth.value != old.yearMonth) return
+        val day = _selectedCalendarDay.value
+        _selectedMonth.value = now.yearMonth
+        if (day == null || day == old.day || now.yearMonth != old.yearMonth) _selectedCalendarDay.value = now.day
+    }
     val selectedMonth: StateFlow<AppYearMonth> = _selectedMonth.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)

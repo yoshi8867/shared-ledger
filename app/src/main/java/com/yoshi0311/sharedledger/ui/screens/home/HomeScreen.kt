@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yoshi0311.sharedledger.ui.components.MonthSelectorBar
 import java.util.Calendar
@@ -104,10 +105,10 @@ fun HomeScreen(
     )
 
     // 오늘 날짜 계산 (캘린더 탭용)
-    val today = remember { Calendar.getInstance() }
-    val isCurrentMonth = selectedMonth.year == today.get(Calendar.YEAR) &&
-            selectedMonth.month == today.get(Calendar.MONTH) + 1
-    val todayDay = if (isCurrentMonth) today.get(Calendar.DAY_OF_MONTH) else -1
+    val today by viewModel.today.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) { viewModel.onResume(); onPauseOrDispose {} } // 자정을 넘겼으면 "오늘"을 옮긴다
+    val isCurrentMonth = selectedMonth == today.yearMonth
+    val todayDay = if (isCurrentMonth) today.day else -1
 
     // 캘린더 탭에서 표시할 선택 날짜: ViewModel 값이 없으면 오늘(현재월) 또는 null
     val effectiveCalendarDay = selectedCalendarDay
@@ -119,6 +120,8 @@ fun HomeScreen(
             TopAppBar(
                 title = {},
                 actions = {
+                    // 새 버전이 있을 때만 보이는 받기 단추 + 말풍선
+                    UpdateNotice(onResult = { snackbarHostState.showSnackbar(it) })
                     // 검색 모달 열기
                     IconButton(onClick = { viewModel.openSearch() }) {
                         Icon(imageVector = Icons.Filled.Search, contentDescription = "검색")

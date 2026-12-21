@@ -24,7 +24,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** GitHub Releases 의 최신 판 */
-data class Release(val code: Int, val name: String, val apk: String, val sha256: String, val notes: String)
+/** message = 홈의 업데이트 단추 옆 말풍선에 띄우는 한마디(없으면 빈 글) */
+data class Release(val code: Int, val name: String, val apk: String, val sha256: String, val notes: String, val message: String = "")
 
 /**
  * 앱 안 업데이트. 설정의 「앱 업데이트」를 눌렀을 때만 움직인다(저절로 찾지 않는다).
@@ -45,7 +46,8 @@ class Updater @Inject constructor(@ApplicationContext private val ctx: Context, 
         val f = File(dir, "update.json")
         download("$base/latest/download/update.json", f, 64 * 1024)
         val j = JSONObject(f.readText()).also { f.delete() }
-        val r = Release(j.getInt("versionCode"), j.getString("versionName"), j.getString("apk"), j.getString("sha256").lowercase(), j.optString("notes"))
+        val r = Release(j.getInt("versionCode"), j.getString("versionName"), j.getString("apk"), j.getString("sha256").lowercase(), j.optString("notes"),
+            j.optString("message").lineSequence().firstOrNull().orEmpty().trim().take(40))
         require(APK_NAME.matches(r.apk) && SHA.matches(r.sha256)) { "update.json 모양이 이상합니다" }
         return r.takeIf { it.code > BuildConfig.VERSION_CODE }
     }

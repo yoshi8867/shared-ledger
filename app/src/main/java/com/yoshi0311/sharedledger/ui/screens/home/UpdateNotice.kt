@@ -1,0 +1,118 @@
+package com.yoshi0311.sharedledger.ui.screens.home
+
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.yoshi0311.sharedledger.data.update.Release
+import com.yoshi0311.sharedledger.data.update.Updater
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+/** 홈 머리의 새 버전 알림: 홈을 열 때 한 번 조용히 묻고, 누르면 받아서 설치한다 */
+@HiltViewModel
+class UpdateNoticeViewModel @Inject constructor(private val updater: Updater) : ViewModel() {
+    /** 새 버전이 있으면 그 내용. 못 물어봤으면 그냥 없는 것으로 둔다 */
+    var newRelease by mutableStateOf<Release?>(null); private set
+    var busy by mutableStateOf(false); private set
+    /** 설치를 시도한 결과 한 줄. 화면이 보여 준 뒤 [resultShown] 으로 비운다 */
+    var result by mutableStateOf<String?>(null); private set
+
+    init {
+        viewModelScope.launch {
+            newRelease = withContext(Dispatchers.IO) { runCatching { updater.check() }.getOrNull() }
+        }
+    }
+
+    fun install() {
+        val r = newRelease ?: return
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
+            val msg = withContext(Dispatchers.IO) { runCatching { updater.install(r) }.getOrElse { "실패: ${it.message}" } }
+            busy = false; result = msg ?: "설치 화면을 띄웁니다"
+        }
+    }
+    fun resultShown() { result = null }
+}
+
+/**
+ * 새 버전이 있을 때만 받기 단추와 말풍선이 보인다. 누르면 고친 것을 보여 주고 받아서 설치한다.
+ * 말풍선은 Material 3 의 꼬리 달린 툴팁을 단추 아래에 계속 띄워 둔 것이다.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun UpdateNotice(onResult: suspend (String) -> Unit, vm: UpdateNoticeViewModel = hiltViewModel()) {
+    LaunchedEffect(vm.result) { vm.result?.let { vm.resultShown(); onResult(it) } }
+    val r = vm.newRelease ?: return
+    var ask by remember { mutableStateOf(false) }
+    val tip = rememberTooltipState(initialIsVisible = true, isPersistent = true)
+    // 다른 곳을 눌러 닫혀도 다시 띄운다(show 는 닫힐 때까지 기다린다)
+    LaunchedEffect(tip) { while (true) { tip.show(); delay(300) } }
+    val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
+    TooltipBox(
+        positionProvider = remember(gap) { BelowAnchor(gap) },
+        tooltip = {
+            PlainTooltip(
+                caretSize = TooltipDefaults.caretSize,
+                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.clickable(enabled = !vm.busy) { ask = true },
+            ) { Text(r.message.ifBlank { UPDATE_MESSAGE }, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        },
+        state = tip, focusable = false, enableUserInput = false,
+    ) {
+        IconButton(onClick = { ask = true }, enabled = !vm.busy) {
+            Icon(Icons.Filled.Download, contentDescription = "새 버전 ${r.name} 업데이트", tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+    if (ask) AlertDialog(
+        onDismissRequest = { ask = false },
+        title = { Text("새 버전 ${r.name}") },
+        text = { Text(r.notes.ifBlank { "고친 것 설명이 없습니다." } + "\n\n받아서 서명을 확인한 뒤 설치 화면을 띄웁니다. 내역·설정·로그인은 그대로 남습니다.") },
+        confirmButton = { TextButton(onClick = { ask = false; vm.install() }) { Text("받아서 설치") } },
+        dismissButton = { TextButton(onClick = { ask = false }) { Text("나중에") } },
+    )
+}
+
+/** update.json 에 message 가 없을 때 쓰는 말 */
+private const val UPDATE_MESSAGE = "새 버전으로 업데이트 하세요ㅇ3ㅇ"
+
+/** 말풍선을 단추 바로 아래, 가로는 단추 가운데에 맞추되 화면 밖으로 안 나가게 */
+private class BelowAnchor(private val gap: Int) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val x = anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
+        return IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)), anchorBounds.bottom + gap)
+    }
+}
