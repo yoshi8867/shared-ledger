@@ -34,7 +34,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.hilt.navigation.compose.hiltViewModel
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import com.yoshi0311.sharedledger.data.update.Release
 import com.yoshi0311.sharedledger.data.update.Updater
@@ -54,9 +56,24 @@ class UpdateNoticeViewModel @Inject constructor(private val updater: Updater) : 
     /** 설치를 시도한 결과 한 줄. 화면이 보여 준 뒤 [resultShown] 으로 비운다 */
     var result by mutableStateOf<String?>(null); private set
 
-    init {
+    /** 마지막으로 답을 받은 때(elapsedRealtime). 못 물어봤으면 0 이라 다음에 바로 다시 묻는다 */
+    private var checkedAt = 0L
+    private var checking = false
+
+    init { load() }
+
+    /** 홈으로 돌아올 때마다. 켜 둔 채 며칠 써도 새 버전을 알 수 있게 다시 묻되, 방금 물었으면 건너뛴다 */
+    fun onResume() {
+        if (checkedAt == 0L || SystemClock.elapsedRealtime() - checkedAt >= RECHECK_MS) load()
+    }
+
+    private fun load() {
+        if (checking) return
+        checking = true
         viewModelScope.launch {
-            newRelease = withContext(Dispatchers.IO) { runCatching { updater.check() }.getOrNull() }
+            val r = withContext(Dispatchers.IO) { runCatching { updater.check() } }
+            checking = false
+            r.onSuccess { newRelease = it; checkedAt = SystemClock.elapsedRealtime() }
         }
     }
 
@@ -70,6 +87,8 @@ class UpdateNoticeViewModel @Inject constructor(private val updater: Updater) : 
         }
     }
     fun resultShown() { result = null }
+
+    private companion object { const val RECHECK_MS = 10 * 60_000L }
 }
 
 /**
@@ -80,6 +99,7 @@ class UpdateNoticeViewModel @Inject constructor(private val updater: Updater) : 
 @Composable
 fun UpdateNotice(onResult: suspend (String) -> Unit, vm: UpdateNoticeViewModel = hiltViewModel()) {
     LaunchedEffect(vm.result) { vm.result?.let { vm.resultShown(); onResult(it) } }
+    LifecycleResumeEffect(Unit) { vm.onResume(); onPauseOrDispose {} }
     val r = vm.newRelease ?: return
     var ask by remember { mutableStateOf(false) }
     val tip = rememberTooltipState(initialIsVisible = true, isPersistent = true)
