@@ -1,6 +1,11 @@
 package com.yoshi0311.sharedledger.ui.screens.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.AlertDialog
@@ -12,7 +17,6 @@ import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,7 +74,7 @@ class UpdateNoticeViewModel @Inject constructor(private val updater: Updater) : 
 
 /**
  * 새 버전이 있을 때만 받기 단추와 말풍선이 보인다. 누르면 고친 것을 보여 주고 받아서 설치한다.
- * 말풍선은 Material 3 의 꼬리 달린 툴팁을 단추 아래에 계속 띄워 둔 것이다.
+ * 말풍선은 Material 3 의 툴팁을 단추 아래에 계속 띄워 둔 것이고, 꼬리는 단추 그림을 가리키게 직접 그린다.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,15 +85,24 @@ fun UpdateNotice(onResult: suspend (String) -> Unit, vm: UpdateNoticeViewModel =
     val tip = rememberTooltipState(initialIsVisible = true, isPersistent = true)
     // 다른 곳을 눌러 닫혀도 다시 띄운다(show 는 닫힐 때까지 기다린다)
     LaunchedEffect(tip) { while (true) { tip.show(); delay(300) } }
-    val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
+    // 꼬리는 직접 그린다: 툴팁에 딸린 꼬리는 풍선이 단추 위에 있다고 보고 엉뚱한 쪽에 붙는다.
+    // 풍선을 놓을 때 단추 가운데가 풍선의 어디쯤인지 받아 두었다가 그 자리에 위로 뾰족하게 그린다.
+    val density = LocalDensity.current
+    val tail = with(density) { 7.dp.roundToPx() }
+    val place = remember(density) { BelowAnchor(overlap = with(density) { 8.dp.roundToPx() }) }
+    val color = MaterialTheme.colorScheme.primary
     TooltipBox(
-        positionProvider = remember(gap) { BelowAnchor(gap) },
+        positionProvider = place,
         tooltip = {
-            PlainTooltip(
-                caretSize = TooltipDefaults.caretSize,
-                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.clickable(enabled = !vm.busy) { ask = true },
-            ) { Text(r.message.ifBlank { UPDATE_MESSAGE }, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Box(Modifier.drawBehind {
+                val x = place.anchorX.toFloat().coerceIn(tail * 2f, size.width - tail * 2f)
+                drawPath(Path().apply { moveTo(x, 0f); lineTo(x + tail, tail + 1f); lineTo(x - tail, tail + 1f); close() }, color)
+            }.padding(top = 7.dp)) {
+                PlainTooltip(
+                    containerColor = color, contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.clickable(enabled = !vm.busy) { ask = true },
+                ) { Text(r.message.ifBlank { UPDATE_MESSAGE }, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
         },
         state = tip, focusable = false, enableUserInput = false,
     ) {
@@ -109,10 +122,16 @@ fun UpdateNotice(onResult: suspend (String) -> Unit, vm: UpdateNoticeViewModel =
 /** update.json 에 message 가 없을 때 쓰는 말 */
 private const val UPDATE_MESSAGE = "새 버전으로 업데이트 하세요ㅇ3ㅇ"
 
-/** 말풍선을 단추 바로 아래, 가로는 단추 가운데에 맞추되 화면 밖으로 안 나가게 */
-private class BelowAnchor(private val gap: Int) : PopupPositionProvider {
+/**
+ * 말풍선을 단추 아래(단추의 빈 테두리만큼 [overlap] 겹쳐 그림 가까이), 가로는 단추 가운데에 맞추되 화면 밖으로 안 나가게 놓는다.
+ * [anchorX] 는 풍선 왼쪽 끝에서 단추 가운데까지의 거리로, 꼬리를 그릴 자리다.
+ */
+private class BelowAnchor(private val overlap: Int) : PopupPositionProvider {
+    var anchorX by mutableIntStateOf(0); private set
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-        val x = anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
-        return IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)), anchorBounds.bottom + gap)
+        val center = anchorBounds.left + anchorBounds.width / 2
+        val x = (center - popupContentSize.width / 2).coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+        anchorX = center - x
+        return IntOffset(x, anchorBounds.bottom - overlap)
     }
 }
