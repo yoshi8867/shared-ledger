@@ -34,6 +34,10 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE ledger_id = :ledgerId AND is_deleted = 0 ORDER BY date DESC, time DESC")
     fun getByLedgerId(ledgerId: Long): Flow<List<TransactionEntity>>
 
+    /** 내보내기용: 지우지 않은 거래 전부, 오래된 것부터 */
+    @Query("SELECT * FROM transactions WHERE ledger_id = :ledgerId AND is_deleted = 0 ORDER BY date ASC, time ASC")
+    suspend fun getAllForExport(ledgerId: Long): List<TransactionEntity>
+
     // SQLite: date는 milliseconds(Long)로 저장됨 → /1000 후 strftime으로 YYYY-MM 추출
     @Query("SELECT * FROM transactions WHERE ledger_id = :ledgerId AND is_deleted = 0 AND strftime('%Y-%m', date/1000, 'unixepoch') = :month ORDER BY date DESC, time DESC")
     fun getByLedgerIdAndMonth(ledgerId: Long, month: String): Flow<List<TransactionEntity>>

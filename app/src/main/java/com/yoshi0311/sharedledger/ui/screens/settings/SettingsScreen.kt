@@ -267,6 +267,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .clickable { onNavigateToCategoryManage() }
                 )
+                ExportSection(snackbarHostState)
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             }
